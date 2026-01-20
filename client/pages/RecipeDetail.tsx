@@ -72,6 +72,9 @@ interface Quotation {
   phoneNumber: string;
   email: string;
   items: RecipeItem[];
+  totalRecipeCost?: number;
+  perUnitCost?: number;
+  status?: "pending" | "approved" | "rejected";
   createdAt: string;
 }
 
