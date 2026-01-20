@@ -604,9 +604,7 @@ export default function RecipeDetail() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center min-h-screen">
-          <p>Loading...</p>
-        </div>
+        <LoadingSpinner message="Loading recipe details..." fullScreen />
       </Layout>
     );
   }
