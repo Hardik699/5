@@ -333,7 +333,12 @@ export default function UserManagement() {
             All Users <span className="text-teal-600">({users.length})</span>
           </h2>
           <button
-            onClick={() => setShowForm(!showForm)}
+            onClick={() => {
+              setShowForm(!showForm);
+              if (!showForm) {
+                setMessage("");
+              }
+            }}
             className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-4 rounded-lg transition-colors"
           >
             <Plus className="w-4 h-4" />
