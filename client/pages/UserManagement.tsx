@@ -526,14 +526,7 @@ export default function UserManagement() {
 
         {/* Users Table */}
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="text-center">
-              <div className="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-              <p className="text-slate-600 dark:text-slate-400">
-                Loading users...
-              </p>
-            </div>
-          </div>
+          <LoadingSpinner message="Loading users..." />
         ) : (
           <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
             <div className="overflow-x-auto">
