@@ -984,9 +984,19 @@ export default function RecipeDetail() {
                     onClick={handleAddQuotation}
                     variant="default"
                     size="sm"
-                    disabled={quotationCalculatedItems.length === 0}
+                    disabled={
+                      quotationCalculatedItems.length === 0 ||
+                      quotationCreating
+                    }
                   >
-                    Create Quotation
+                    {quotationCreating ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                        Creating...
+                      </>
+                    ) : (
+                      "Create Quotation"
+                    )}
                   </Button>
                   <Button
                     onClick={() => {
@@ -1000,6 +1010,7 @@ export default function RecipeDetail() {
                     }}
                     variant="outline"
                     size="sm"
+                    disabled={quotationCreating}
                   >
                     Cancel
                   </Button>
