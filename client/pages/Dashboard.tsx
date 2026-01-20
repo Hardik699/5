@@ -30,12 +30,7 @@ export default function Dashboard() {
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
-          <p className="text-slate-600 dark:text-slate-400">
-            Loading dashboard...
-          </p>
-        </div>
+        <LoadingSpinner message="Loading dashboard..." />
       </div>
     );
   }
