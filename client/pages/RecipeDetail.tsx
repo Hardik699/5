@@ -325,18 +325,100 @@ export default function RecipeDetail() {
     }
   };
 
+  // Calculate quotation items based on required quantity
+  const handleCalculateQuotation = (requiredQty: number) => {
+    if (!recipe || requiredQty <= 0 || recipe.batchSize <= 0) {
+      setQuotationCalculatedItems([]);
+      setQuotationSummary({
+        totalRecipeCost: 0,
+        perUnitCost: 0,
+        scalingFactor: 0,
+      });
+      return;
+    }
+
+    // Calculate scaling factor
+    const scalingFactor = requiredQty / recipe.batchSize;
+
+    // Calculate each item
+    const calculated: QuotationCalculatedItem[] = (recipe.items || []).map(
+      (item) => {
+        const calculatedQty = item.quantity * scalingFactor;
+        const calculatedTotal = calculatedQty * item.price;
+
+        return {
+          rawMaterialId: item.rawMaterialId,
+          rawMaterialName: item.rawMaterialName,
+          rawMaterialCode: item.rawMaterialCode,
+          masterQty: item.quantity,
+          calculatedQty: calculatedQty,
+          unitName: item.unitName || "",
+          unitPrice: item.price,
+          calculatedTotal: calculatedTotal,
+        };
+      },
+    );
+
+    // Calculate total cost and per unit cost
+    const totalRecipeCost = calculated.reduce(
+      (sum, item) => sum + item.calculatedTotal,
+      0,
+    );
+    const perUnitCost = totalRecipeCost / requiredQty;
+
+    setQuotationCalculatedItems(calculated);
+    setQuotationSummary({
+      totalRecipeCost,
+      perUnitCost,
+      scalingFactor,
+    });
+  };
+
   const handleAddQuotation = async () => {
     if (!recipe) return;
 
+    // Validate required fields
+    if (
+      !quotationForm.companyName.trim() ||
+      !quotationForm.reason.trim() ||
+      !quotationForm.quantity ||
+      !quotationForm.unitId ||
+      !quotationForm.phoneNumber.trim() ||
+      !quotationForm.email.trim()
+    ) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    // Validate that calculation has been done
+    if (quotationCalculatedItems.length === 0) {
+      toast.error("Please enter a valid quantity to calculate");
+      return;
+    }
+
+    // Validate that all items have prices
+    if (quotationCalculatedItems.some((item) => item.unitPrice <= 0)) {
+      toast.error("Some raw materials are missing prices");
+      return;
+    }
+
     try {
-      // Apply vendor overrides to items
-      const itemsForQuotation = (recipe.items || []).map(item => {
+      // Create items with calculated values
+      const itemsForQuotation = quotationCalculatedItems.map((item) => {
         const override = quotationItemOverrides[item.rawMaterialId];
+        const finalPrice = override?.price ?? item.unitPrice;
+        const finalCalculatedTotal = item.calculatedQty * finalPrice;
+
         return {
           rawMaterialId: item.rawMaterialId,
-          vendorId: override?.vendorId || item.vendorId || "",
-          quantity: item.quantity,
-          price: override?.price ?? item.price,
+          rawMaterialName: item.rawMaterialName,
+          rawMaterialCode: item.rawMaterialCode,
+          masterQty: item.masterQty,
+          calculatedQty: item.calculatedQty,
+          unitName: item.unitName,
+          unitPrice: finalPrice,
+          calculatedTotal: finalCalculatedTotal,
+          vendorId: override?.vendorId || "",
         };
       });
 
@@ -345,10 +427,19 @@ export default function RecipeDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           recipeId: recipe._id,
-          ...quotationForm,
-          quantity: Number(quotationForm.quantity),
+          companyName: quotationForm.companyName,
+          reason: quotationForm.reason,
+          requiredQty: Number(quotationForm.quantity),
+          masterBatchQty: recipe.batchSize,
+          scalingFactor: quotationSummary.scalingFactor,
+          date: quotationForm.date,
+          createdBy: quotationForm.createdBy,
+          phoneNumber: quotationForm.phoneNumber,
+          email: quotationForm.email,
           unitId: quotationForm.unitId || recipe.unitId,
           items: itemsForQuotation,
+          totalRecipeCost: quotationSummary.totalRecipeCost,
+          perUnitCost: quotationSummary.perUnitCost,
         }),
       });
 
@@ -366,7 +457,13 @@ export default function RecipeDetail() {
           email: "",
           unitId: "",
         });
-        // Clear vendor overrides after successful quotation creation
+        // Clear calculations and overrides
+        setQuotationCalculatedItems([]);
+        setQuotationSummary({
+          totalRecipeCost: 0,
+          perUnitCost: 0,
+          scalingFactor: 0,
+        });
         setQuotationItemOverrides({});
         fetchQuotations();
       } else {
