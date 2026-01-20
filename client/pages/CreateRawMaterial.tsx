@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Check, AlertCircle, Plus } from "lucide-react";
 import { Layout } from "@/components/Layout";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 interface Category {
   _id: string;
@@ -58,17 +59,15 @@ export default function CreateRawMaterial() {
       return;
     }
 
-    Promise.all([
-      fetchCategories(),
-      fetchSubCategories(),
-      fetchUnits(),
-    ]).then(() => {
-      if (id) {
-        fetchRawMaterial(id);
-      } else {
-        setPageLoading(false);
-      }
-    });
+    Promise.all([fetchCategories(), fetchSubCategories(), fetchUnits()]).then(
+      () => {
+        if (id) {
+          fetchRawMaterial(id);
+        } else {
+          setPageLoading(false);
+        }
+      },
+    );
   }, [navigate, id]);
 
   const fetchCategories = async () => {
@@ -195,7 +194,9 @@ export default function CreateRawMaterial() {
       if (response.ok && data.success) {
         setMessageType("success");
         setMessage(
-          id ? "Raw material updated successfully" : "Raw material created successfully",
+          id
+            ? "Raw material updated successfully"
+            : "Raw material created successfully",
         );
         setTimeout(() => {
           navigate("/raw-materials");
@@ -221,12 +222,7 @@ export default function CreateRawMaterial() {
   if (pageLoading) {
     return (
       <Layout title="Loading...">
-        <div className="flex items-center justify-center py-12">
-          <div className="inline-block w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-slate-600 dark:text-slate-400 ml-3 font-medium">
-            Loading...
-          </p>
-        </div>
+        <LoadingSpinner message="Loading..." />
       </Layout>
     );
   }

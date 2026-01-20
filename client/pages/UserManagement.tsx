@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Plus,
@@ -333,7 +334,12 @@ export default function UserManagement() {
             All Users <span className="text-teal-600">({users.length})</span>
           </h2>
           <button
-            onClick={() => setShowForm(!showForm)}
+            onClick={() => {
+              setShowForm(!showForm);
+              if (!showForm) {
+                setMessage("");
+              }
+            }}
             className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-4 rounded-lg transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -437,7 +443,6 @@ export default function UserManagement() {
                     value={formData.role_id}
                     onChange={(e) => {
                       setFormData({ ...formData, role_id: e.target.value });
-                      setSelectedPermissions([]);
                     }}
                     className="w-full px-4 py-2.5 bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                   >
@@ -508,6 +513,7 @@ export default function UserManagement() {
                   onClick={() => {
                     setShowForm(false);
                     setSelectedModules([]);
+                    setMessage("");
                   }}
                   className="flex-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-white font-semibold py-2.5 px-4 rounded-lg transition-colors"
                 >
@@ -520,14 +526,7 @@ export default function UserManagement() {
 
         {/* Users Table */}
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="text-center">
-              <div className="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-              <p className="text-slate-600 dark:text-slate-400">
-                Loading users...
-              </p>
-            </div>
-          </div>
+          <LoadingSpinner message="Loading users..." />
         ) : (
           <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
             <div className="overflow-x-auto">

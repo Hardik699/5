@@ -14,6 +14,7 @@ import {
 import { Layout } from "@/components/Layout";
 import Modal from "@/components/ui/Modal";
 import { Button } from "@/components/ui/button";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { toast } from "sonner";
 
 interface Unit {
@@ -71,6 +72,9 @@ interface Quotation {
   phoneNumber: string;
   email: string;
   items: RecipeItem[];
+  totalRecipeCost?: number;
+  perUnitCost?: number;
+  status?: "pending" | "approved" | "rejected";
   createdAt: string;
 }
 
@@ -91,6 +95,17 @@ interface RecipeLog {
   newValue: any;
   changeDate: string;
   changedBy: string;
+}
+
+interface QuotationCalculatedItem {
+  rawMaterialId: string;
+  rawMaterialName: string;
+  rawMaterialCode: string;
+  masterQty: number;
+  calculatedQty: number;
+  unitName: string;
+  unitPrice: number;
+  calculatedTotal: number;
 }
 
 export default function RecipeDetail() {
@@ -114,6 +129,7 @@ export default function RecipeDetail() {
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [showQuotationForm, setShowQuotationForm] = useState(false);
+  const [quotationCreating, setQuotationCreating] = useState(false);
   const [showChangeVendorModal, setShowChangeVendorModal] = useState(false);
   const [selectedItemForVendor, setSelectedItemForVendor] =
     useState<RecipeItem | null>(null);
@@ -137,6 +153,16 @@ export default function RecipeDetail() {
   const [quotationErrors, setQuotationErrors] = useState<
     Record<string, string>
   >({});
+
+  // Quotation Calculations
+  const [quotationCalculatedItems, setQuotationCalculatedItems] = useState<
+    QuotationCalculatedItem[]
+  >([]);
+  const [quotationSummary, setQuotationSummary] = useState({
+    totalRecipeCost: 0,
+    perUnitCost: 0,
+    scalingFactor: 0,
+  });
 
   useEffect(() => {
     const token = localStorage.getItem("auth_token");
@@ -304,18 +330,101 @@ export default function RecipeDetail() {
     }
   };
 
+  // Calculate quotation items based on required quantity
+  const handleCalculateQuotation = (requiredQty: number) => {
+    if (!recipe || requiredQty <= 0 || recipe.batchSize <= 0) {
+      setQuotationCalculatedItems([]);
+      setQuotationSummary({
+        totalRecipeCost: 0,
+        perUnitCost: 0,
+        scalingFactor: 0,
+      });
+      return;
+    }
+
+    // Calculate scaling factor
+    const scalingFactor = requiredQty / recipe.batchSize;
+
+    // Calculate each item
+    const calculated: QuotationCalculatedItem[] = (recipe.items || []).map(
+      (item) => {
+        const calculatedQty = item.quantity * scalingFactor;
+        const calculatedTotal = calculatedQty * item.price;
+
+        return {
+          rawMaterialId: item.rawMaterialId,
+          rawMaterialName: item.rawMaterialName,
+          rawMaterialCode: item.rawMaterialCode,
+          masterQty: item.quantity,
+          calculatedQty: calculatedQty,
+          unitName: item.unitName || "",
+          unitPrice: item.price,
+          calculatedTotal: calculatedTotal,
+        };
+      },
+    );
+
+    // Calculate total cost and per unit cost
+    const totalRecipeCost = calculated.reduce(
+      (sum, item) => sum + item.calculatedTotal,
+      0,
+    );
+    const perUnitCost = totalRecipeCost / requiredQty;
+
+    setQuotationCalculatedItems(calculated);
+    setQuotationSummary({
+      totalRecipeCost,
+      perUnitCost,
+      scalingFactor,
+    });
+  };
+
   const handleAddQuotation = async () => {
     if (!recipe) return;
 
+    // Validate required fields
+    if (
+      !quotationForm.companyName.trim() ||
+      !quotationForm.reason.trim() ||
+      !quotationForm.quantity ||
+      !quotationForm.unitId ||
+      !quotationForm.phoneNumber.trim() ||
+      !quotationForm.email.trim()
+    ) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    // Validate that calculation has been done
+    if (quotationCalculatedItems.length === 0) {
+      toast.error("Please enter a valid quantity to calculate");
+      return;
+    }
+
+    // Validate that all items have prices
+    if (quotationCalculatedItems.some((item) => item.unitPrice <= 0)) {
+      toast.error("Some raw materials are missing prices");
+      return;
+    }
+
+    setQuotationCreating(true);
     try {
-      // Apply vendor overrides to items
-      const itemsForQuotation = (recipe.items || []).map(item => {
+      // Create items with calculated values
+      const itemsForQuotation = quotationCalculatedItems.map((item) => {
         const override = quotationItemOverrides[item.rawMaterialId];
+        const finalPrice = override?.price ?? item.unitPrice;
+        const finalCalculatedTotal = item.calculatedQty * finalPrice;
+
         return {
           rawMaterialId: item.rawMaterialId,
-          vendorId: override?.vendorId || item.vendorId || "",
-          quantity: item.quantity,
-          price: override?.price ?? item.price,
+          rawMaterialName: item.rawMaterialName,
+          rawMaterialCode: item.rawMaterialCode,
+          masterQty: item.masterQty,
+          calculatedQty: item.calculatedQty,
+          unitName: item.unitName,
+          unitPrice: finalPrice,
+          calculatedTotal: finalCalculatedTotal,
+          vendorId: override?.vendorId || "",
         };
       });
 
@@ -324,10 +433,19 @@ export default function RecipeDetail() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           recipeId: recipe._id,
-          ...quotationForm,
-          quantity: Number(quotationForm.quantity),
+          companyName: quotationForm.companyName,
+          reason: quotationForm.reason,
+          requiredQty: Number(quotationForm.quantity),
+          masterBatchQty: recipe.batchSize,
+          scalingFactor: quotationSummary.scalingFactor,
+          date: quotationForm.date,
+          createdBy: quotationForm.createdBy,
+          phoneNumber: quotationForm.phoneNumber,
+          email: quotationForm.email,
           unitId: quotationForm.unitId || recipe.unitId,
           items: itemsForQuotation,
+          totalRecipeCost: quotationSummary.totalRecipeCost,
+          perUnitCost: quotationSummary.perUnitCost,
         }),
       });
 
@@ -345,7 +463,13 @@ export default function RecipeDetail() {
           email: "",
           unitId: "",
         });
-        // Clear vendor overrides after successful quotation creation
+        // Clear calculations and overrides
+        setQuotationCalculatedItems([]);
+        setQuotationSummary({
+          totalRecipeCost: 0,
+          perUnitCost: 0,
+          scalingFactor: 0,
+        });
         setQuotationItemOverrides({});
         fetchQuotations();
       } else {
@@ -353,6 +477,8 @@ export default function RecipeDetail() {
       }
     } catch (error) {
       toast.error("Failed to create quotation");
+    } finally {
+      setQuotationCreating(false);
     }
   };
 
@@ -360,12 +486,14 @@ export default function RecipeDetail() {
     if (!selectedItemForVendor) return;
 
     // Find the selected vendor's name from vendorPrices
-    const selectedVendor = vendorPrices.find(vp => vp.vendorId === newVendorId);
+    const selectedVendor = vendorPrices.find(
+      (vp) => vp.vendorId === newVendorId,
+    );
     if (!selectedVendor) return;
 
     // Store vendor override for this quotation item only
     const itemKey = selectedItemForVendor.rawMaterialId;
-    setQuotationItemOverrides(prev => ({
+    setQuotationItemOverrides((prev) => ({
       ...prev,
       [itemKey]: {
         vendorId: newVendorId,
@@ -378,6 +506,44 @@ export default function RecipeDetail() {
     setShowChangeVendorModal(false);
     setSelectedItemForVendor(null);
     setSelectedVendorId("");
+  };
+
+  const handleApproveQuotation = async (quotationId: string) => {
+    try {
+      const response = await fetch(`/api/quotations/${quotationId}/approve`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        toast.success("Quotation approved successfully");
+        fetchQuotations();
+      } else {
+        toast.error(data.message || "Failed to approve quotation");
+      }
+    } catch (error) {
+      toast.error("Failed to approve quotation");
+    }
+  };
+
+  const handleRejectQuotation = async (quotationId: string) => {
+    try {
+      const response = await fetch(`/api/quotations/${quotationId}/reject`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        toast.success("Quotation rejected successfully");
+        fetchQuotations();
+      } else {
+        toast.error(data.message || "Failed to reject quotation");
+      }
+    } catch (error) {
+      toast.error("Failed to reject quotation");
+    }
   };
 
   const handlePrintRecipePDF = () => {
@@ -481,9 +647,7 @@ export default function RecipeDetail() {
   if (loading) {
     return (
       <Layout>
-        <div className="flex items-center justify-center min-h-screen">
-          <p>Loading...</p>
-        </div>
+        <LoadingSpinner message="Loading recipe details..." fullScreen />
       </Layout>
     );
   }
@@ -751,14 +915,28 @@ export default function RecipeDetail() {
                     <input
                       type="number"
                       value={quotationForm.quantity}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const qty = e.target.value;
                         setQuotationForm({
                           ...quotationForm,
-                          quantity: e.target.value,
-                        })
-                      }
+                          quantity: qty,
+                        });
+                        // Trigger calculation
+                        if (qty && parseFloat(qty) > 0) {
+                          handleCalculateQuotation(parseFloat(qty));
+                        } else {
+                          setQuotationCalculatedItems([]);
+                          setQuotationSummary({
+                            totalRecipeCost: 0,
+                            perUnitCost: 0,
+                            scalingFactor: 0,
+                          });
+                        }
+                      }}
                       className="w-full mt-1 px-3 py-2 border rounded-md bg-input"
                       placeholder="Enter quantity"
+                      min="0"
+                      step="0.01"
                     />
                   </div>
                   <div>
@@ -829,18 +1007,54 @@ export default function RecipeDetail() {
                   </div>
                 </div>
 
+                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-4">
+                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                    💡 <strong>Tip:</strong> Enter the required quantity above
+                    to automatically calculate raw material requirements based
+                    on your master recipe.
+                  </p>
+                </div>
+
+                {quotationCalculatedItems.length === 0 && (
+                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-4">
+                    <p className="text-sm text-amber-800 dark:text-amber-300">
+                      ⚠️ Please enter a valid quantity to see calculated
+                      requirements
+                    </p>
+                  </div>
+                )}
+
                 <div className="flex gap-2 mt-4">
                   <Button
                     onClick={handleAddQuotation}
                     variant="default"
                     size="sm"
+                    disabled={
+                      quotationCalculatedItems.length === 0 || quotationCreating
+                    }
                   >
-                    Create Quotation
+                    {quotationCreating ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                        Creating...
+                      </>
+                    ) : (
+                      "Create Quotation"
+                    )}
                   </Button>
                   <Button
-                    onClick={() => setShowQuotationForm(false)}
+                    onClick={() => {
+                      setShowQuotationForm(false);
+                      setQuotationCalculatedItems([]);
+                      setQuotationSummary({
+                        totalRecipeCost: 0,
+                        perUnitCost: 0,
+                        scalingFactor: 0,
+                      });
+                    }}
                     variant="outline"
                     size="sm"
+                    disabled={quotationCreating}
                   >
                     Cancel
                   </Button>
@@ -849,96 +1063,142 @@ export default function RecipeDetail() {
             )}
 
             {/* RM Table for Quotation */}
-            {showQuotationForm && (
+            {showQuotationForm && quotationCalculatedItems.length > 0 && (
               <div className="bg-card rounded-lg p-6 border">
-              <h3 className="text-lg font-semibold mb-4">Recipe Materials</h3>
-              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                <table className="w-full">
-                  <thead className="bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
-                    <tr>
-                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Raw Material
-                      </th>
-                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Qty
-                      </th>
-                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Unit
-                      </th>
-                      <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Unit Price
-                      </th>
-                      <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Total
-                      </th>
-                      <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {recipe.items?.map((item) => {
-                      const override = quotationItemOverrides[item.rawMaterialId];
-                      const displayPrice = override?.price ?? item.price;
-                      const displayTotal = item.quantity * displayPrice;
+                <h3 className="text-lg font-semibold mb-4">
+                  Calculated Recipe Materials
+                  <span className="text-sm text-slate-600 dark:text-slate-400 ml-2">
+                    (Scaling Factor: {quotationSummary.scalingFactor.toFixed(2)}
+                    x)
+                  </span>
+                </h3>
+                <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                  <table className="w-full">
+                    <thead className="bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
+                      <tr>
+                        <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Raw Material
+                        </th>
+                        <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Master Qty
+                        </th>
+                        <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Calculated Qty
+                        </th>
+                        <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Unit
+                        </th>
+                        <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Unit Price
+                        </th>
+                        <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Total Cost
+                        </th>
+                        <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                      {quotationCalculatedItems.map((calcItem) => {
+                        const override =
+                          quotationItemOverrides[calcItem.rawMaterialId];
+                        const displayPrice =
+                          override?.price ?? calcItem.unitPrice;
+                        const displayTotal =
+                          calcItem.calculatedQty * displayPrice;
+                        const originalItem = recipe.items?.find(
+                          (i) => i.rawMaterialId === calcItem.rawMaterialId,
+                        );
 
-                      return (
-                        <tr
-                          key={item._id || item.rawMaterialId}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                        >
-                          <td className="py-4 px-4">
-                            <p className="font-medium text-slate-900 dark:text-white">
-                              {item.rawMaterialName}
-                            </p>
-                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                              {item.rawMaterialCode}
-                            </p>
-                            {override && (
-                              <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                                ✓ Vendor changed
+                        return (
+                          <tr
+                            key={calcItem.rawMaterialId}
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                          >
+                            <td className="py-4 px-4">
+                              <p className="font-medium text-slate-900 dark:text-white">
+                                {calcItem.rawMaterialName}
                               </p>
-                            )}
-                          </td>
-                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300 font-medium">
-                            {item.quantity}
-                          </td>
-                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
-                            {item.unitName || "-"}
-                          </td>
-                          <td className="py-4 px-4 text-right text-slate-900 dark:text-white font-medium">
-                            ₹{displayPrice.toFixed(2)}
-                            {override && (
-                              <p className="text-xs text-slate-600 dark:text-slate-400 line-through">
-                                ₹{item.price.toFixed(2)}
+                              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                                {calcItem.rawMaterialCode}
                               </p>
-                            )}
-                          </td>
-                          <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400">
-                            ₹{displayTotal.toFixed(2)}
-                          </td>
-                          <td className="py-4 px-4 text-center">
-                            <Button
-                              onClick={() => {
-                                setSelectedItemForVendor(item);
-                                setShowChangeVendorModal(true);
-                                fetchVendorPricesForRawMaterial(
-                                  item.rawMaterialId,
-                                );
-                              }}
-                              variant="outline"
-                              size="sm"
-                            >
-                              Change Vendor
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              {override && (
+                                <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                                  ✓ Vendor changed
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-4 px-4 text-center text-slate-700 dark:text-slate-300 font-medium">
+                              {calcItem.masterQty} {calcItem.unitName}
+                            </td>
+                            <td className="py-4 px-4 text-center">
+                              <p className="text-slate-900 dark:text-white font-bold text-lg">
+                                {calcItem.calculatedQty.toFixed(2)}
+                              </p>
+                              <p className="text-xs text-slate-600 dark:text-slate-400">
+                                {calcItem.unitName}
+                              </p>
+                            </td>
+                            <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                              {calcItem.unitName || "-"}
+                            </td>
+                            <td className="py-4 px-4 text-right text-slate-900 dark:text-white font-medium">
+                              ₹{displayPrice.toFixed(2)}
+                              {override && (
+                                <p className="text-xs text-slate-600 dark:text-slate-400 line-through">
+                                  ₹{calcItem.unitPrice.toFixed(2)}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400 text-lg">
+                              ₹{displayTotal.toFixed(2)}
+                            </td>
+                            <td className="py-4 px-4 text-center">
+                              <Button
+                                onClick={() => {
+                                  if (originalItem) {
+                                    setSelectedItemForVendor(originalItem);
+                                    setShowChangeVendorModal(true);
+                                    fetchVendorPricesForRawMaterial(
+                                      calcItem.rawMaterialId,
+                                    );
+                                  }
+                                }}
+                                variant="outline"
+                                size="sm"
+                              >
+                                Change Vendor
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Cost Summary */}
+                <div className="flex justify-end gap-8 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
+                  <div className="text-right">
+                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
+                      Total Recipe Cost
+                    </p>
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                      ₹{quotationSummary.totalRecipeCost.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
+                      Per Unit Cost
+                    </p>
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                      ₹{quotationSummary.perUnitCost.toFixed(2)}/
+                      {recipe.unitName}
+                    </p>
+                  </div>
+                </div>
               </div>
-            </div>
             )}
           </div>
         )}
@@ -966,37 +1226,116 @@ export default function RecipeDetail() {
                       <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
                         Unit
                       </th>
+                      <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Total Cost
+                      </th>
+                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Date
+                      </th>
+                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Status
+                      </th>
                       <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
                         Action
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {quotations.map((q) => (
-                      <tr
-                        key={q._id}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
-                        onClick={() => navigate(`/quotation/${q._id}`)}
-                      >
-                        <td className="py-4 px-4 font-medium text-slate-900 dark:text-white">
-                          {q.companyName}
-                        </td>
-                        <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
-                          {recipe.name}
-                        </td>
-                        <td className="py-4 px-4 text-slate-700 dark:text-slate-300 font-medium">
-                          {q.quantity}
-                        </td>
-                        <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
-                          {recipe.unitName}
-                        </td>
-                        <td className="py-4 px-4 text-center">
-                          <Button variant="outline" size="sm">
-                            View PDF
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
+                    {quotations.map((q) => {
+                      const statusColors = {
+                        pending:
+                          "bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200",
+                        approved:
+                          "bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200",
+                        rejected:
+                          "bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200",
+                      };
+
+                      const currentStatus = q.status || "pending";
+                      return (
+                        <tr
+                          key={q._id}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          <td className="py-4 px-4 font-medium text-slate-900 dark:text-white">
+                            {q.companyName}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                            {recipe.name}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300 font-medium">
+                            {q.quantity}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                            {recipe.unitName}
+                          </td>
+                          <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400">
+                            ₹{(q.totalRecipeCost || 0).toFixed(2)}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300 text-sm">
+                            {new Date(q.date).toLocaleDateString("en-IN", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </td>
+                          <td className="py-4 px-4">
+                            <span
+                              className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
+                                statusColors[
+                                  currentStatus as
+                                    | "pending"
+                                    | "approved"
+                                    | "rejected"
+                                ]
+                              }`}
+                            >
+                              {currentStatus.charAt(0).toUpperCase() +
+                                currentStatus.slice(1)}
+                            </span>
+                          </td>
+                          <td className="py-4 px-4">
+                            <div className="flex gap-2 justify-center">
+                              {currentStatus === "pending" ? (
+                                <>
+                                  <Button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleApproveQuotation(q._id);
+                                    }}
+                                    size="sm"
+                                    className="bg-green-600 hover:bg-green-700 text-white"
+                                  >
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRejectQuotation(q._id);
+                                    }}
+                                    size="sm"
+                                    variant="destructive"
+                                  >
+                                    Reject
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate(`/quotation/${q._id}`);
+                                  }}
+                                  variant="outline"
+                                  size="sm"
+                                >
+                                  View PDF
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1176,13 +1515,24 @@ export default function RecipeDetail() {
                     >
                       <option value="">-- Select a vendor --</option>
                       {vendorPrices
-                        .reduce((seen: { vendorId: string; vendorName: string }[], vp) => {
-                          const exists = seen.some((v) => v.vendorId === vp.vendorId);
-                          if (!exists) {
-                            seen.push({ vendorId: vp.vendorId, vendorName: vp.vendorName });
-                          }
-                          return seen;
-                        }, [])
+                        .reduce(
+                          (
+                            seen: { vendorId: string; vendorName: string }[],
+                            vp,
+                          ) => {
+                            const exists = seen.some(
+                              (v) => v.vendorId === vp.vendorId,
+                            );
+                            if (!exists) {
+                              seen.push({
+                                vendorId: vp.vendorId,
+                                vendorName: vp.vendorName,
+                              });
+                            }
+                            return seen;
+                          },
+                          [],
+                        )
                         .map((uniqueVendor) => {
                           const isCurrentVendor =
                             selectedItemForVendor.vendorId ===
