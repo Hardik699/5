@@ -961,16 +961,39 @@ export default function RecipeDetail() {
                   </div>
                 </div>
 
+                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-4">
+                  <p className="text-sm text-blue-800 dark:text-blue-300">
+                    💡 <strong>Tip:</strong> Enter the required quantity above to automatically calculate raw material requirements based on your master recipe.
+                  </p>
+                </div>
+
+                {quotationCalculatedItems.length === 0 && (
+                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-4">
+                    <p className="text-sm text-amber-800 dark:text-amber-300">
+                      ⚠️ Please enter a valid quantity to see calculated requirements
+                    </p>
+                  </div>
+                )}
+
                 <div className="flex gap-2 mt-4">
                   <Button
                     onClick={handleAddQuotation}
                     variant="default"
                     size="sm"
+                    disabled={quotationCalculatedItems.length === 0}
                   >
                     Create Quotation
                   </Button>
                   <Button
-                    onClick={() => setShowQuotationForm(false)}
+                    onClick={() => {
+                      setShowQuotationForm(false);
+                      setQuotationCalculatedItems([]);
+                      setQuotationSummary({
+                        totalRecipeCost: 0,
+                        perUnitCost: 0,
+                        scalingFactor: 0,
+                      });
+                    }}
                     variant="outline"
                     size="sm"
                   >
