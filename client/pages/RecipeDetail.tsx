@@ -125,6 +125,7 @@ export default function RecipeDetail() {
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [showQuotationForm, setShowQuotationForm] = useState(false);
+  const [quotationCreating, setQuotationCreating] = useState(false);
   const [showChangeVendorModal, setShowChangeVendorModal] = useState(false);
   const [selectedItemForVendor, setSelectedItemForVendor] =
     useState<RecipeItem | null>(null);
