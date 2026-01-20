@@ -1217,37 +1217,116 @@ export default function RecipeDetail() {
                       <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
                         Unit
                       </th>
+                      <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Total Cost
+                      </th>
+                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Date
+                      </th>
+                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Status
+                      </th>
                       <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
                         Action
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {quotations.map((q) => (
-                      <tr
-                        key={q._id}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
-                        onClick={() => navigate(`/quotation/${q._id}`)}
-                      >
-                        <td className="py-4 px-4 font-medium text-slate-900 dark:text-white">
-                          {q.companyName}
-                        </td>
-                        <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
-                          {recipe.name}
-                        </td>
-                        <td className="py-4 px-4 text-slate-700 dark:text-slate-300 font-medium">
-                          {q.quantity}
-                        </td>
-                        <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
-                          {recipe.unitName}
-                        </td>
-                        <td className="py-4 px-4 text-center">
-                          <Button variant="outline" size="sm">
-                            View PDF
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
+                    {quotations.map((q) => {
+                      const statusColors = {
+                        pending: "bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200",
+                        approved:
+                          "bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200",
+                        rejected:
+                          "bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200",
+                      };
+
+                      const currentStatus = q.status || "pending";
+                      return (
+                        <tr
+                          key={q._id}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          <td className="py-4 px-4 font-medium text-slate-900 dark:text-white">
+                            {q.companyName}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                            {recipe.name}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300 font-medium">
+                            {q.quantity}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                            {recipe.unitName}
+                          </td>
+                          <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400">
+                            ₹
+                            {(q.totalRecipeCost || 0).toFixed(2)}
+                          </td>
+                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300 text-sm">
+                            {new Date(q.date).toLocaleDateString("en-IN", {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </td>
+                          <td className="py-4 px-4">
+                            <span
+                              className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
+                                statusColors[
+                                  currentStatus as
+                                    | "pending"
+                                    | "approved"
+                                    | "rejected"
+                                ]
+                              }`}
+                            >
+                              {currentStatus.charAt(0).toUpperCase() +
+                                currentStatus.slice(1)}
+                            </span>
+                          </td>
+                          <td className="py-4 px-4">
+                            <div className="flex gap-2 justify-center">
+                              {currentStatus === "pending" ? (
+                                <>
+                                  <Button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleApproveQuotation(q._id);
+                                    }}
+                                    size="sm"
+                                    className="bg-green-600 hover:bg-green-700 text-white"
+                                  >
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRejectQuotation(q._id);
+                                    }}
+                                    size="sm"
+                                    variant="destructive"
+                                  >
+                                    Reject
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate(`/quotation/${q._id}`);
+                                  }}
+                                  variant="outline"
+                                  size="sm"
+                                >
+                                  View PDF
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
