@@ -486,12 +486,14 @@ export default function RecipeDetail() {
     if (!selectedItemForVendor) return;
 
     // Find the selected vendor's name from vendorPrices
-    const selectedVendor = vendorPrices.find(vp => vp.vendorId === newVendorId);
+    const selectedVendor = vendorPrices.find(
+      (vp) => vp.vendorId === newVendorId,
+    );
     if (!selectedVendor) return;
 
     // Store vendor override for this quotation item only
     const itemKey = selectedItemForVendor.rawMaterialId;
-    setQuotationItemOverrides(prev => ({
+    setQuotationItemOverrides((prev) => ({
       ...prev,
       [itemKey]: {
         vendorId: newVendorId,
@@ -1007,14 +1009,17 @@ export default function RecipeDetail() {
 
                 <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-4">
                   <p className="text-sm text-blue-800 dark:text-blue-300">
-                    💡 <strong>Tip:</strong> Enter the required quantity above to automatically calculate raw material requirements based on your master recipe.
+                    💡 <strong>Tip:</strong> Enter the required quantity above
+                    to automatically calculate raw material requirements based
+                    on your master recipe.
                   </p>
                 </div>
 
                 {quotationCalculatedItems.length === 0 && (
                   <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 mb-4">
                     <p className="text-sm text-amber-800 dark:text-amber-300">
-                      ⚠️ Please enter a valid quantity to see calculated requirements
+                      ⚠️ Please enter a valid quantity to see calculated
+                      requirements
                     </p>
                   </div>
                 )}
@@ -1025,8 +1030,7 @@ export default function RecipeDetail() {
                     variant="default"
                     size="sm"
                     disabled={
-                      quotationCalculatedItems.length === 0 ||
-                      quotationCreating
+                      quotationCalculatedItems.length === 0 || quotationCreating
                     }
                   >
                     {quotationCreating ? (
@@ -1061,135 +1065,140 @@ export default function RecipeDetail() {
             {/* RM Table for Quotation */}
             {showQuotationForm && quotationCalculatedItems.length > 0 && (
               <div className="bg-card rounded-lg p-6 border">
-              <h3 className="text-lg font-semibold mb-4">
-                Calculated Recipe Materials
-                <span className="text-sm text-slate-600 dark:text-slate-400 ml-2">
-                  (Scaling Factor: {quotationSummary.scalingFactor.toFixed(2)}x)
-                </span>
-              </h3>
-              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                <table className="w-full">
-                  <thead className="bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
-                    <tr>
-                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Raw Material
-                      </th>
-                      <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Master Qty
-                      </th>
-                      <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Calculated Qty
-                      </th>
-                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Unit
-                      </th>
-                      <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Unit Price
-                      </th>
-                      <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Total Cost
-                      </th>
-                      <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {quotationCalculatedItems.map((calcItem) => {
-                      const override = quotationItemOverrides[calcItem.rawMaterialId];
-                      const displayPrice = override?.price ?? calcItem.unitPrice;
-                      const displayTotal = calcItem.calculatedQty * displayPrice;
-                      const originalItem = recipe.items?.find(
-                        (i) => i.rawMaterialId === calcItem.rawMaterialId,
-                      );
+                <h3 className="text-lg font-semibold mb-4">
+                  Calculated Recipe Materials
+                  <span className="text-sm text-slate-600 dark:text-slate-400 ml-2">
+                    (Scaling Factor: {quotationSummary.scalingFactor.toFixed(2)}
+                    x)
+                  </span>
+                </h3>
+                <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                  <table className="w-full">
+                    <thead className="bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
+                      <tr>
+                        <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Raw Material
+                        </th>
+                        <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Master Qty
+                        </th>
+                        <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Calculated Qty
+                        </th>
+                        <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Unit
+                        </th>
+                        <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Unit Price
+                        </th>
+                        <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Total Cost
+                        </th>
+                        <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                      {quotationCalculatedItems.map((calcItem) => {
+                        const override =
+                          quotationItemOverrides[calcItem.rawMaterialId];
+                        const displayPrice =
+                          override?.price ?? calcItem.unitPrice;
+                        const displayTotal =
+                          calcItem.calculatedQty * displayPrice;
+                        const originalItem = recipe.items?.find(
+                          (i) => i.rawMaterialId === calcItem.rawMaterialId,
+                        );
 
-                      return (
-                        <tr
-                          key={calcItem.rawMaterialId}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                        >
-                          <td className="py-4 px-4">
-                            <p className="font-medium text-slate-900 dark:text-white">
-                              {calcItem.rawMaterialName}
-                            </p>
-                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                              {calcItem.rawMaterialCode}
-                            </p>
-                            {override && (
-                              <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                                ✓ Vendor changed
+                        return (
+                          <tr
+                            key={calcItem.rawMaterialId}
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                          >
+                            <td className="py-4 px-4">
+                              <p className="font-medium text-slate-900 dark:text-white">
+                                {calcItem.rawMaterialName}
                               </p>
-                            )}
-                          </td>
-                          <td className="py-4 px-4 text-center text-slate-700 dark:text-slate-300 font-medium">
-                            {calcItem.masterQty} {calcItem.unitName}
-                          </td>
-                          <td className="py-4 px-4 text-center">
-                            <p className="text-slate-900 dark:text-white font-bold text-lg">
-                              {calcItem.calculatedQty.toFixed(2)}
-                            </p>
-                            <p className="text-xs text-slate-600 dark:text-slate-400">
-                              {calcItem.unitName}
-                            </p>
-                          </td>
-                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
-                            {calcItem.unitName || "-"}
-                          </td>
-                          <td className="py-4 px-4 text-right text-slate-900 dark:text-white font-medium">
-                            ₹{displayPrice.toFixed(2)}
-                            {override && (
-                              <p className="text-xs text-slate-600 dark:text-slate-400 line-through">
-                                ₹{calcItem.unitPrice.toFixed(2)}
+                              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                                {calcItem.rawMaterialCode}
                               </p>
-                            )}
-                          </td>
-                          <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400 text-lg">
-                            ₹{displayTotal.toFixed(2)}
-                          </td>
-                          <td className="py-4 px-4 text-center">
-                            <Button
-                              onClick={() => {
-                                if (originalItem) {
-                                  setSelectedItemForVendor(originalItem);
-                                  setShowChangeVendorModal(true);
-                                  fetchVendorPricesForRawMaterial(
-                                    calcItem.rawMaterialId,
-                                  );
-                                }
-                              }}
-                              variant="outline"
-                              size="sm"
-                            >
-                              Change Vendor
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                              {override && (
+                                <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                                  ✓ Vendor changed
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-4 px-4 text-center text-slate-700 dark:text-slate-300 font-medium">
+                              {calcItem.masterQty} {calcItem.unitName}
+                            </td>
+                            <td className="py-4 px-4 text-center">
+                              <p className="text-slate-900 dark:text-white font-bold text-lg">
+                                {calcItem.calculatedQty.toFixed(2)}
+                              </p>
+                              <p className="text-xs text-slate-600 dark:text-slate-400">
+                                {calcItem.unitName}
+                              </p>
+                            </td>
+                            <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
+                              {calcItem.unitName || "-"}
+                            </td>
+                            <td className="py-4 px-4 text-right text-slate-900 dark:text-white font-medium">
+                              ₹{displayPrice.toFixed(2)}
+                              {override && (
+                                <p className="text-xs text-slate-600 dark:text-slate-400 line-through">
+                                  ₹{calcItem.unitPrice.toFixed(2)}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400 text-lg">
+                              ₹{displayTotal.toFixed(2)}
+                            </td>
+                            <td className="py-4 px-4 text-center">
+                              <Button
+                                onClick={() => {
+                                  if (originalItem) {
+                                    setSelectedItemForVendor(originalItem);
+                                    setShowChangeVendorModal(true);
+                                    fetchVendorPricesForRawMaterial(
+                                      calcItem.rawMaterialId,
+                                    );
+                                  }
+                                }}
+                                variant="outline"
+                                size="sm"
+                              >
+                                Change Vendor
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-              {/* Cost Summary */}
-              <div className="flex justify-end gap-8 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
-                <div className="text-right">
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
-                    Total Recipe Cost
-                  </p>
-                  <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                    ₹{quotationSummary.totalRecipeCost.toFixed(2)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
-                    Per Unit Cost
-                  </p>
-                  <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                    ₹{quotationSummary.perUnitCost.toFixed(2)}/{recipe.unitName}
-                  </p>
+                {/* Cost Summary */}
+                <div className="flex justify-end gap-8 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
+                  <div className="text-right">
+                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
+                      Total Recipe Cost
+                    </p>
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                      ₹{quotationSummary.totalRecipeCost.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
+                      Per Unit Cost
+                    </p>
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                      ₹{quotationSummary.perUnitCost.toFixed(2)}/
+                      {recipe.unitName}
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
             )}
           </div>
         )}
@@ -1234,7 +1243,8 @@ export default function RecipeDetail() {
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
                     {quotations.map((q) => {
                       const statusColors = {
-                        pending: "bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200",
+                        pending:
+                          "bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200",
                         approved:
                           "bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200",
                         rejected:
@@ -1260,8 +1270,7 @@ export default function RecipeDetail() {
                             {recipe.unitName}
                           </td>
                           <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400">
-                            ₹
-                            {(q.totalRecipeCost || 0).toFixed(2)}
+                            ₹{(q.totalRecipeCost || 0).toFixed(2)}
                           </td>
                           <td className="py-4 px-4 text-slate-700 dark:text-slate-300 text-sm">
                             {new Date(q.date).toLocaleDateString("en-IN", {
@@ -1506,13 +1515,24 @@ export default function RecipeDetail() {
                     >
                       <option value="">-- Select a vendor --</option>
                       {vendorPrices
-                        .reduce((seen: { vendorId: string; vendorName: string }[], vp) => {
-                          const exists = seen.some((v) => v.vendorId === vp.vendorId);
-                          if (!exists) {
-                            seen.push({ vendorId: vp.vendorId, vendorName: vp.vendorName });
-                          }
-                          return seen;
-                        }, [])
+                        .reduce(
+                          (
+                            seen: { vendorId: string; vendorName: string }[],
+                            vp,
+                          ) => {
+                            const exists = seen.some(
+                              (v) => v.vendorId === vp.vendorId,
+                            );
+                            if (!exists) {
+                              seen.push({
+                                vendorId: vp.vendorId,
+                                vendorName: vp.vendorName,
+                              });
+                            }
+                            return seen;
+                          },
+                          [],
+                        )
                         .map((uniqueVendor) => {
                           const isCurrentVendor =
                             selectedItemForVendor.vendorId ===

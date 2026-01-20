@@ -59,17 +59,15 @@ export default function CreateRawMaterial() {
       return;
     }
 
-    Promise.all([
-      fetchCategories(),
-      fetchSubCategories(),
-      fetchUnits(),
-    ]).then(() => {
-      if (id) {
-        fetchRawMaterial(id);
-      } else {
-        setPageLoading(false);
-      }
-    });
+    Promise.all([fetchCategories(), fetchSubCategories(), fetchUnits()]).then(
+      () => {
+        if (id) {
+          fetchRawMaterial(id);
+        } else {
+          setPageLoading(false);
+        }
+      },
+    );
   }, [navigate, id]);
 
   const fetchCategories = async () => {
@@ -196,7 +194,9 @@ export default function CreateRawMaterial() {
       if (response.ok && data.success) {
         setMessageType("success");
         setMessage(
-          id ? "Raw material updated successfully" : "Raw material created successfully",
+          id
+            ? "Raw material updated successfully"
+            : "Raw material created successfully",
         );
         setTimeout(() => {
           navigate("/raw-materials");
