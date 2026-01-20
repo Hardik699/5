@@ -93,6 +93,17 @@ interface RecipeLog {
   changedBy: string;
 }
 
+interface QuotationCalculatedItem {
+  rawMaterialId: string;
+  rawMaterialName: string;
+  rawMaterialCode: string;
+  masterQty: number;
+  calculatedQty: number;
+  unitName: string;
+  unitPrice: number;
+  calculatedTotal: number;
+}
+
 export default function RecipeDetail() {
   const { recipeId } = useParams();
   const navigate = useNavigate();
