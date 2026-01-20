@@ -149,6 +149,16 @@ export default function RecipeDetail() {
     Record<string, string>
   >({});
 
+  // Quotation Calculations
+  const [quotationCalculatedItems, setQuotationCalculatedItems] = useState<
+    QuotationCalculatedItem[]
+  >([]);
+  const [quotationSummary, setQuotationSummary] = useState({
+    totalRecipeCost: 0,
+    perUnitCost: 0,
+    scalingFactor: 0,
+  });
+
   useEffect(() => {
     const token = localStorage.getItem("auth_token");
     if (!token) {
