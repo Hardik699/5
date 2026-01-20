@@ -869,14 +869,28 @@ export default function RecipeDetail() {
                     <input
                       type="number"
                       value={quotationForm.quantity}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const qty = e.target.value;
                         setQuotationForm({
                           ...quotationForm,
-                          quantity: e.target.value,
-                        })
-                      }
+                          quantity: qty,
+                        });
+                        // Trigger calculation
+                        if (qty && parseFloat(qty) > 0) {
+                          handleCalculateQuotation(parseFloat(qty));
+                        } else {
+                          setQuotationCalculatedItems([]);
+                          setQuotationSummary({
+                            totalRecipeCost: 0,
+                            perUnitCost: 0,
+                            scalingFactor: 0,
+                          });
+                        }
+                      }}
                       className="w-full mt-1 px-3 py-2 border rounded-md bg-input"
                       placeholder="Enter quantity"
+                      min="0"
+                      step="0.01"
                     />
                   </div>
                   <div>
