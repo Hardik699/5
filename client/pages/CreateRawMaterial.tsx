@@ -222,12 +222,7 @@ export default function CreateRawMaterial() {
   if (pageLoading) {
     return (
       <Layout title="Loading...">
-        <div className="flex items-center justify-center py-12">
-          <div className="inline-block w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-slate-600 dark:text-slate-400 ml-3 font-medium">
-            Loading...
-          </p>
-        </div>
+        <LoadingSpinner message="Loading..." />
       </Layout>
     );
   }
