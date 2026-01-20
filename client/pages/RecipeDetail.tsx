@@ -506,6 +506,44 @@ export default function RecipeDetail() {
     setSelectedVendorId("");
   };
 
+  const handleApproveQuotation = async (quotationId: string) => {
+    try {
+      const response = await fetch(`/api/quotations/${quotationId}/approve`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        toast.success("Quotation approved successfully");
+        fetchQuotations();
+      } else {
+        toast.error(data.message || "Failed to approve quotation");
+      }
+    } catch (error) {
+      toast.error("Failed to approve quotation");
+    }
+  };
+
+  const handleRejectQuotation = async (quotationId: string) => {
+    try {
+      const response = await fetch(`/api/quotations/${quotationId}/reject`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        toast.success("Quotation rejected successfully");
+        fetchQuotations();
+      } else {
+        toast.error(data.message || "Failed to reject quotation");
+      }
+    } catch (error) {
+      toast.error("Failed to reject quotation");
+    }
+  };
+
   const handlePrintRecipePDF = () => {
     if (!recipe) return;
     const printWindow = window.open("", "_blank");
