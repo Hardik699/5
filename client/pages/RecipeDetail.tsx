@@ -981,9 +981,14 @@ export default function RecipeDetail() {
             )}
 
             {/* RM Table for Quotation */}
-            {showQuotationForm && (
+            {showQuotationForm && quotationCalculatedItems.length > 0 && (
               <div className="bg-card rounded-lg p-6 border">
-              <h3 className="text-lg font-semibold mb-4">Recipe Materials</h3>
+              <h3 className="text-lg font-semibold mb-4">
+                Calculated Recipe Materials
+                <span className="text-sm text-slate-600 dark:text-slate-400 ml-2">
+                  (Scaling Factor: {quotationSummary.scalingFactor.toFixed(2)}x)
+                </span>
+              </h3>
               <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
                 <table className="w-full">
                   <thead className="bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
@@ -991,8 +996,11 @@ export default function RecipeDetail() {
                       <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
                         Raw Material
                       </th>
-                      <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Qty
+                      <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Master Qty
+                      </th>
+                      <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
+                        Calculated Qty
                       </th>
                       <th className="text-left py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
                         Unit
@@ -1001,7 +1009,7 @@ export default function RecipeDetail() {
                         Unit Price
                       </th>
                       <th className="text-right py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
-                        Total
+                        Total Cost
                       </th>
                       <th className="text-center py-3 px-4 font-semibold text-slate-900 dark:text-white text-sm">
                         Action
@@ -1009,22 +1017,25 @@ export default function RecipeDetail() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {recipe.items?.map((item) => {
-                      const override = quotationItemOverrides[item.rawMaterialId];
-                      const displayPrice = override?.price ?? item.price;
-                      const displayTotal = item.quantity * displayPrice;
+                    {quotationCalculatedItems.map((calcItem) => {
+                      const override = quotationItemOverrides[calcItem.rawMaterialId];
+                      const displayPrice = override?.price ?? calcItem.unitPrice;
+                      const displayTotal = calcItem.calculatedQty * displayPrice;
+                      const originalItem = recipe.items?.find(
+                        (i) => i.rawMaterialId === calcItem.rawMaterialId,
+                      );
 
                       return (
                         <tr
-                          key={item._id || item.rawMaterialId}
+                          key={calcItem.rawMaterialId}
                           className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                         >
                           <td className="py-4 px-4">
                             <p className="font-medium text-slate-900 dark:text-white">
-                              {item.rawMaterialName}
+                              {calcItem.rawMaterialName}
                             </p>
                             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                              {item.rawMaterialCode}
+                              {calcItem.rawMaterialCode}
                             </p>
                             {override && (
                               <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
@@ -1032,31 +1043,41 @@ export default function RecipeDetail() {
                               </p>
                             )}
                           </td>
-                          <td className="py-4 px-4 text-slate-700 dark:text-slate-300 font-medium">
-                            {item.quantity}
+                          <td className="py-4 px-4 text-center text-slate-700 dark:text-slate-300 font-medium">
+                            {calcItem.masterQty} {calcItem.unitName}
+                          </td>
+                          <td className="py-4 px-4 text-center">
+                            <p className="text-slate-900 dark:text-white font-bold text-lg">
+                              {calcItem.calculatedQty.toFixed(2)}
+                            </p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400">
+                              {calcItem.unitName}
+                            </p>
                           </td>
                           <td className="py-4 px-4 text-slate-700 dark:text-slate-300">
-                            {item.unitName || "-"}
+                            {calcItem.unitName || "-"}
                           </td>
                           <td className="py-4 px-4 text-right text-slate-900 dark:text-white font-medium">
                             ₹{displayPrice.toFixed(2)}
                             {override && (
                               <p className="text-xs text-slate-600 dark:text-slate-400 line-through">
-                                ₹{item.price.toFixed(2)}
+                                ₹{calcItem.unitPrice.toFixed(2)}
                               </p>
                             )}
                           </td>
-                          <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400">
+                          <td className="py-4 px-4 text-right font-semibold text-teal-600 dark:text-teal-400 text-lg">
                             ₹{displayTotal.toFixed(2)}
                           </td>
                           <td className="py-4 px-4 text-center">
                             <Button
                               onClick={() => {
-                                setSelectedItemForVendor(item);
-                                setShowChangeVendorModal(true);
-                                fetchVendorPricesForRawMaterial(
-                                  item.rawMaterialId,
-                                );
+                                if (originalItem) {
+                                  setSelectedItemForVendor(originalItem);
+                                  setShowChangeVendorModal(true);
+                                  fetchVendorPricesForRawMaterial(
+                                    calcItem.rawMaterialId,
+                                  );
+                                }
                               }}
                               variant="outline"
                               size="sm"
@@ -1069,6 +1090,26 @@ export default function RecipeDetail() {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Cost Summary */}
+              <div className="flex justify-end gap-8 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
+                <div className="text-right">
+                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
+                    Total Recipe Cost
+                  </p>
+                  <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                    ₹{quotationSummary.totalRecipeCost.toFixed(2)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-1">
+                    Per Unit Cost
+                  </p>
+                  <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                    ₹{quotationSummary.perUnitCost.toFixed(2)}/{recipe.unitName}
+                  </p>
+                </div>
               </div>
             </div>
             )}
