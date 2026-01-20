@@ -42,12 +42,6 @@ export function Sidebar() {
 
   const menuItems = [
     {
-      label: "Dashboard",
-      path: "/dashboard",
-      icon: LayoutGrid,
-      module: "DASHBOARD",
-    },
-    {
       label: "Category/Unit",
       icon: Package,
       module: "CATEGORY_UNIT",
