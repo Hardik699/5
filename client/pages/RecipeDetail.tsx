@@ -403,6 +403,7 @@ export default function RecipeDetail() {
       return;
     }
 
+    setQuotationCreating(true);
     try {
       // Create items with calculated values
       const itemsForQuotation = quotationCalculatedItems.map((item) => {
@@ -472,6 +473,8 @@ export default function RecipeDetail() {
       }
     } catch (error) {
       toast.error("Failed to create quotation");
+    } finally {
+      setQuotationCreating(false);
     }
   };
 
